@@ -14,7 +14,15 @@ import {
   RegisterPayload
 } from '../types';
 
-const API_BASE = (import.meta as any).env?.VITE_API_BASE_URL || '/api';
+const getApiBase = (): string => {
+  const envUrl = (import.meta as any).env?.VITE_API_BASE_URL;
+  if (envUrl && typeof envUrl === 'string' && envUrl.trim() !== '') {
+    return envUrl.trim();
+  }
+  return 'https://cropsathi-2vum.onrender.com/api';
+};
+
+const API_BASE = getApiBase();
 
 const apiClient = axios.create({
   baseURL: API_BASE,
