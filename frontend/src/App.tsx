@@ -6,7 +6,6 @@ import { PricingModal } from './components/PricingModal';
 import { InstallPwaBanner } from './components/InstallPwaBanner';
 import { Navbar } from './layouts/Navbar';
 import { Footer } from './layouts/Footer';
-import { AiStatusBanner } from './components/AiStatusBanner';
 
 // Core 2-Page Architecture
 import { Landing } from './pages/Landing';
@@ -25,7 +24,6 @@ export const App: React.FC = () => {
       <AuthProvider>
         <div className="flex flex-col min-h-screen bg-[#f8faf8] text-slate-800 antialiased selection:bg-emerald-200 selection:text-emerald-950">
           <Navbar />
-          <AiStatusBanner />
           <AuthModal />
           <PricingModal />
           <InstallPwaBanner />

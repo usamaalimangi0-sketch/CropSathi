@@ -100,16 +100,6 @@ export const Workspace: React.FC = () => {
             <span className="text-agri-700 font-semibold">Active Workspace</span>
           </div>
         </div>
-
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-[11px] font-semibold text-emerald-800">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Gemini Vision Ready</span>
-          </div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200/80 text-[11px] font-semibold text-sky-800">
-            <span>Open-Meteo Synced</span>
-          </div>
-        </div>
       </div>
 
       {/* ============================================================ */}
