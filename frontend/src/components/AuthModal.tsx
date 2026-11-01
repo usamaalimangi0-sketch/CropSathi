@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
-  Sprout
+  Leaf
 } from 'lucide-react';
 
 export const AuthModal: React.FC = () => {
@@ -105,7 +105,7 @@ export const AuthModal: React.FC = () => {
 
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-emerald-300">
-              <Sprout className="w-6 h-6" />
+              <Leaf className="w-6 h-6" />
             </div>
             <div>
               <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">

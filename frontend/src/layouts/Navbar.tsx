@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
-  Sprout,
+  Leaf,
   Camera,
   MessageSquare,
   History,
@@ -27,7 +27,7 @@ export const Navbar: React.FC = () => {
   const isAppWorkspace = location.pathname.startsWith('/app');
 
   const navLinks = [
-    { to: '/', label: 'Home', icon: Sprout, end: true },
+    { to: '/', label: 'Home', icon: Leaf, end: true },
     { to: '/app?tab=diagnose', label: 'AI Leaf Doctor', icon: Camera, matchPrefix: '/app?tab=diagnose' },
     { to: '/app?tab=assistant', label: 'Farming Assistant', icon: MessageSquare, matchPrefix: '/app?tab=assistant' },
     { to: '/app?tab=irrigation', label: 'Smart Irrigation', icon: CloudRain, matchPrefix: '/app?tab=irrigation' },
@@ -43,7 +43,7 @@ export const Navbar: React.FC = () => {
           {/* Logo & Brand */}
           <Link to="/" className="flex items-center gap-3 group">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-agri-700 to-agri-900 flex items-center justify-center text-white shadow-md shadow-agri-800/25 group-hover:scale-105 transition">
-              <Sprout className="w-6 h-6 text-emerald-300" />
+              <Leaf className="w-6 h-6 text-emerald-300" />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
@@ -71,7 +71,7 @@ export const Navbar: React.FC = () => {
                 }
               `}
             >
-              <Sprout className="w-4 h-4 text-emerald-600" />
+              <Leaf className="w-4 h-4 text-emerald-600" />
               <span>Overview</span>
             </NavLink>
 
@@ -239,7 +239,7 @@ export const Navbar: React.FC = () => {
             onClick={() => setMobileMenuOpen(false)}
             className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <Sprout className="w-5 h-5 text-emerald-600" />
+            <Leaf className="w-5 h-5 text-emerald-600" />
             <span>Home Landing Page</span>
           </Link>
 

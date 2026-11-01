@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#064E3B" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+    <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6EE7B7" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+  </defs>
+  <!-- Rounded Background Squircle -->
+  <rect width="512" height="512" rx="128" fill="url(#bgGrad)" />
+  
+  <!-- Stylized Agricultural Leaf -->
+  <path d="M410 102 C390 102 240 120 170 210 C120 274 125 360 176 405 C222 446 305 438 360 380 C440 295 410 130 410 102 Z" fill="url(#leafGrad)" />
+  
+  <!-- Central Vein -->
+  <path d="M410 102 C350 210 240 320 120 420" stroke="#064E3B" stroke-width="14" stroke-linecap="round" />
+  
+  <!-- Side Veins -->
+  <path d="M340 175 C310 190 280 185 250 170" stroke="#064E3B" stroke-width="10" stroke-linecap="round" />
+  <path d="M290 235 C250 255 220 250 190 230" stroke="#064E3B" stroke-width="10" stroke-linecap="round" />
+  <path d="M240 300 C205 325 180 320 155 305" stroke="#064E3B" stroke-width="9" stroke-linecap="round" />
+  
+  <path d="M355 210 C365 240 355 270 330 290" stroke="#064E3B" stroke-width="10" stroke-linecap="round" />
+  <path d="M300 275 C310 305 295 330 270 350" stroke="#064E3B" stroke-width="10" stroke-linecap="round" />
+
+  <!-- Morning Dew Droplet Highlight -->
+  <circle cx="210" cy="200" r="14" fill="#FFFFFF" opacity="0.85" />
+</svg>

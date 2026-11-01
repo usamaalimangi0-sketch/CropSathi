@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Sprout, MapPin, ArrowUpRight } from 'lucide-react';
+import { Leaf, MapPin, ArrowUpRight } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   return (
@@ -12,7 +12,7 @@ export const Footer: React.FC = () => {
           <div className="space-y-4 max-w-lg">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-agri-600 to-agri-800 flex items-center justify-center text-white shadow-md">
-                <Sprout className="w-5 h-5 text-emerald-300" />
+                <Leaf className="w-5 h-5 text-emerald-300" />
               </div>
               <span className="font-extrabold text-xl text-white tracking-tight">CropSathi AI</span>
             </div>
