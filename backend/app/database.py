@@ -3,10 +3,12 @@ from sqlalchemy.orm import sessionmaker, declarative_base
 from app.core.config import settings
 from app.core.logging import logger
 
-# Normalize database URL for PostgreSQL (Render/Heroku often provide postgres:// which SQLAlchemy 2.0 requires as postgresql://)
+# Normalize database URL for PostgreSQL (SQLAlchemy 2.0 with psycopg2 requires postgresql+psycopg2://)
 raw_db_url = settings.DATABASE_URL
 if raw_db_url.startswith("postgres://"):
-    raw_db_url = raw_db_url.replace("postgres://", "postgresql://", 1)
+    raw_db_url = raw_db_url.replace("postgres://", "postgresql+psycopg2://", 1)
+elif raw_db_url.startswith("postgresql://") and not raw_db_url.startswith("postgresql+"):
+    raw_db_url = raw_db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
 
 # SQLite specific connect args
 connect_args = {"check_same_thread": False} if "sqlite" in raw_db_url else {}
