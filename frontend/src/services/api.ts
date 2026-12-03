@@ -1,6 +1,9 @@
 import axios from 'axios';
 import {
   CropDiagnosisResponse,
+  DiagnosisContextPayload,
+  ScanFeedbackPayload,
+  ScanFeedbackResponse,
   ScanListResponse,
   ChatRequest,
   ChatResponse,
@@ -58,6 +61,91 @@ export const api = {
     return res.data;
   },
 
+  // Knowledge Base & Expert Verification
+  async getKnowledgeRecords(params?: {
+    crop_name?: string;
+    record_type?: string;
+    review_status?: string;
+    search?: string;
+  }): Promise<{ total: number; items: any[] }> {
+    const res = await apiClient.get<{ total: number; items: any[] }>('/knowledge/records', { params });
+    return res.data;
+  },
+
+  async approveKnowledgeRecord(
+    recordId: string,
+    payload: { reference_source: string; expert_reviewer?: string }
+  ): Promise<any> {
+    const res = await apiClient.post(`/knowledge/records/${recordId}/approve`, payload);
+    return res.data;
+  },
+
+  async updateKnowledgeRecord(recordId: string, payload: Record<string, any>): Promise<any> {
+    const res = await apiClient.put(`/knowledge/records/${recordId}`, payload);
+    return res.data;
+  },
+
+  // Farmer Ecosystem (Profile, Farms, Crops, Timeline, Consultations, Notifications)
+  async getFarmerProfile(): Promise<UserProfile> {
+    const res = await apiClient.get<UserProfile>('/farmer/profile');
+    return res.data;
+  },
+
+  async updateFarmerProfile(payload: Record<string, any>): Promise<UserProfile> {
+    const res = await apiClient.put<UserProfile>('/farmer/profile', payload);
+    return res.data;
+  },
+
+  async getFarms(): Promise<{ total: number; items: any[] }> {
+    const res = await apiClient.get('/farmer/farms');
+    return res.data;
+  },
+
+  async createFarm(payload: Record<string, any>): Promise<any> {
+    const res = await apiClient.post('/farmer/farms', payload);
+    return res.data;
+  },
+
+  async getCropRecords(): Promise<{ total: number; items: any[] }> {
+    const res = await apiClient.get('/farmer/crops');
+    return res.data;
+  },
+
+  async createCropRecord(payload: Record<string, any>): Promise<any> {
+    const res = await apiClient.post('/farmer/crops', payload);
+    return res.data;
+  },
+
+  async getHealthTimeline(crop?: string): Promise<{ total: number; items: any[] }> {
+    const res = await apiClient.get('/farmer/timeline', { params: crop ? { crop } : undefined });
+    return res.data;
+  },
+
+  async getVerifiedExperts(): Promise<{ total: number; items: any[] }> {
+    const res = await apiClient.get('/consultations/experts');
+    return res.data;
+  },
+
+  async getConsultations(): Promise<{ total: number; items: any[] }> {
+    const res = await apiClient.get('/consultations');
+    return res.data;
+  },
+
+  async createConsultation(payload: Record<string, any>): Promise<any> {
+    const res = await apiClient.post('/consultations', payload);
+    return res.data;
+  },
+
+  async getNotifications(): Promise<{ total: number; unread_count: number; items: any[] }> {
+    const res = await apiClient.get('/notifications');
+    return res.data;
+  },
+
+  async markNotificationRead(id: string): Promise<any> {
+    const res = await apiClient.post(`/notifications/${id}/read`);
+    return res.data;
+  },
+
   // System Health
   async getHealth(): Promise<SystemHealth> {
     const res = await apiClient.get<SystemHealth>('/health');
@@ -74,19 +162,39 @@ export const api = {
     file: File,
     crop?: string,
     symptoms?: string,
-    language: string = 'en'
+    language: string = 'en',
+    context?: DiagnosisContextPayload
   ): Promise<CropDiagnosisResponse> {
     const formData = new FormData();
     formData.append('file', file);
     if (crop) formData.append('crop', crop);
     if (symptoms) formData.append('symptoms', symptoms);
     formData.append('language', language);
+    if (context) {
+      if (context.district) formData.append('district', context.district);
+      if (context.crop_age) formData.append('crop_age', context.crop_age);
+      if (context.growth_stage) formData.append('growth_stage', context.growth_stage);
+      if (context.affected_part) formData.append('affected_part', context.affected_part);
+      if (context.symptoms_duration) formData.append('symptoms_duration', context.symptoms_duration);
+      if (context.is_spreading) formData.append('is_spreading', context.is_spreading);
+      if (context.recent_weather_irrigation) {
+        formData.append('recent_weather_irrigation', context.recent_weather_irrigation);
+      }
+    }
 
     const res = await apiClient.post<CropDiagnosisResponse>('/diagnose', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       }
     });
+    return res.data;
+  },
+
+  async submitScanFeedback(
+    scanId: string,
+    payload: ScanFeedbackPayload
+  ): Promise<ScanFeedbackResponse> {
+    const res = await apiClient.post<ScanFeedbackResponse>(`/scans/${scanId}/feedback`, payload);
     return res.data;
   },
 

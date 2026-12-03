@@ -4,22 +4,69 @@ export interface DiagnosisInfo {
   reasoning_summary: string;
 }
 
+export interface DiagnosisContextPayload {
+  district?: string;
+  crop_age?: string;
+  growth_stage?: string;
+  affected_part?: string;
+  symptoms_duration?: string;
+  is_spreading?: string;
+  recent_weather_irrigation?: string;
+}
+
 export interface CropDiagnosisResponse {
   id?: string;
   crop: string;
-  image_quality: 'good' | 'low' | 'blurry' | 'unclear';
-  plant_status: 'healthy' | 'possibly_diseased' | 'unclear' | 'unsupported';
+  image_quality: string;
+  plant_status: string;
   diagnosis: DiagnosisInfo;
   symptoms: string[];
   possible_causes: string[];
+  alternative_causes?: string[];
   recommended_actions: string[];
   prevention: string[];
-  urgency: 'low' | 'moderate' | 'high' | 'critical';
-  language: 'en' | 'ur';
+  urgency: 'low' | 'moderate' | 'high' | 'critical' | string;
+  confidence_level?: 'high' | 'moderate' | 'low' | 'uncertain' | string;
+  decision_outcome?: 'AI Guidance' | 'Expert Reviewed' | 'Uncertain';
+  expert_review_needed?: boolean;
+  expert_review_status?: 'not_required' | 'pending_review' | 'reviewed' | string;
+  additional_info_needed?: string[];
+  context_used?: DiagnosisContextPayload | null;
+  farmer_feedback?: 'accurate' | 'incorrect' | 'partially_accurate' | string | null;
+  farmer_feedback_note?: string | null;
+  knowledge_verified?: boolean;
+  knowledge_status?: 'expert_verified' | 'ai_generated_unverified' | 'conflicting_or_outdated' | string;
+  verified_references?: Array<{
+    id: string;
+    record_type: string;
+    crop_name: string;
+    common_name: string;
+    scientific_name?: string | null;
+    reference_source?: string | null;
+    expert_reviewer?: string | null;
+    verification_date?: string | null;
+    verified_recommendations?: string[];
+  }>;
+  language: 'en' | 'ur' | 'sd' | string;
   disclaimer: string;
   image_data?: string;
   created_at?: string;
   is_mock?: boolean;
+}
+
+export interface ScanFeedbackPayload {
+  feedback: 'accurate' | 'incorrect' | 'partially_accurate';
+  note?: string;
+}
+
+export interface ScanFeedbackResponse {
+  success: boolean;
+  scan_id: string;
+  farmer_feedback: string;
+  farmer_feedback_note?: string | null;
+  expert_review_status: string;
+  decision_outcome: string;
+  message: string;
 }
 
 export interface ScanListItem {
@@ -28,6 +75,11 @@ export interface ScanListItem {
   plant_status: string;
   diagnosis_name: string | null;
   confidence: number | null;
+  confidence_level?: string | null;
+  decision_outcome?: string | null;
+  expert_review_needed?: boolean | null;
+  expert_review_status?: string | null;
+  farmer_feedback?: string | null;
   analysis_summary: string | null;
   urgency: string;
   created_at: string | null;
@@ -82,6 +134,15 @@ export interface IrrigationResponse {
     soil_moisture_pct?: number;
     time?: string;
   };
+  forecast_3day?: Array<{
+    date: string;
+    temp_max_c?: number | null;
+    temp_min_c?: number | null;
+    precipitation_mm?: number | null;
+    rain_probability_pct?: number | null;
+  }>;
+  crop_weather_alerts?: string[];
+  forecast_disclaimer?: string;
   guidelines: string[];
   data_source: string;
 }
@@ -107,6 +168,13 @@ export interface UserProfile {
   phone_or_email: string;
   full_name: string;
   district: string;
+  village?: string | null;
+  farm_size_acres?: number | null;
+  preferred_language?: string;
+  location_consent?: boolean;
+  notification_consent?: boolean;
+  role?: string;
+  is_verified_expert?: boolean;
   subscription_tier?: 'free' | 'pro_monthly' | 'kisan_season_pass';
   is_pro?: boolean;
   scans_used?: number;
@@ -151,16 +219,28 @@ export interface DosageCalculatorRequest {
 }
 
 export interface DosageCalculatorResponse {
+  available?: boolean;
+  safety_status?: string;
+  message?: string;
   crop: string;
   problem: string;
   land_size_acres: number;
   chemical_active: string;
+  formulation?: string | null;
   product_trade_name: string;
   recommended_partner: string;
+  registration_number?: string | null;
+  registration_verified?: boolean;
   required_quantity_liters: number;
   water_volume_liters: number;
   sprayer_tanks_20l: number;
   estimated_spray_cost_pkr: number;
+  application_method?: string | null;
+  ppe_requirements?: string[];
+  pre_harvest_interval_days?: number | null;
+  re_entry_interval_hours?: number | null;
+  reference_source?: string | null;
+  verification_date?: string | null;
   instructions: string[];
 }
 

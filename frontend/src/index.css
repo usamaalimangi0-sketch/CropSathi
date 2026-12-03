@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -15,11 +15,19 @@
   }
 }
 
-/* Urdu font support */
+/* Urdu & Sindhi RTL font support */
 .font-urdu, [lang="ur"] {
-  font-family: 'Noto Nastaliq Urdu', 'Segoe UI', Tahoma, Arial, sans-serif;
+  font-family: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
   line-height: 2.1;
   direction: rtl;
+  text-align: right;
+}
+
+.font-sindhi, [lang="sd"] {
+  font-family: 'Noto Naskh Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+  line-height: 1.9;
+  direction: rtl;
+  text-align: right;
 }
 
 /* Modern frosted glass utilities */

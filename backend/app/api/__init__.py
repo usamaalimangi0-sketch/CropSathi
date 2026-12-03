@@ -9,6 +9,11 @@ from app.api.routes_payments import router as payments_router
 from app.api.routes_dosage import router as dosage_router
 from app.api.routes_enterprise import router as enterprise_router
 from app.api.routes_whatsapp import router as whatsapp_router
+from app.api.routes_knowledge import router as knowledge_router
+from app.api.routes_farmer import router as farmer_router
+from app.api.routes_consultations import router as consultations_router
+from app.api.routes_notifications import router as notifications_router
+from app.api.routes_admin import router as admin_router
 
 api_router = APIRouter(prefix="/api")
 
@@ -22,5 +27,10 @@ api_router.include_router(payments_router)
 api_router.include_router(dosage_router)
 api_router.include_router(enterprise_router)
 api_router.include_router(whatsapp_router)
+api_router.include_router(knowledge_router)
+api_router.include_router(farmer_router)
+api_router.include_router(consultations_router)
+api_router.include_router(notifications_router)
+api_router.include_router(admin_router)
 
 __all__ = ["api_router"]

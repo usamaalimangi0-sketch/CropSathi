@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Boolean, DateTime, Integer
+from sqlalchemy import Column, String, Boolean, DateTime, Integer, Float
 from app.database import Base
 
 class User(Base):
@@ -10,9 +10,18 @@ class User(Base):
     phone_or_email = Column(String(100), unique=True, index=True, nullable=False)
     full_name = Column(String(100), nullable=False)
     district = Column(String(100), nullable=True, default="Sukkur, Sindh")
+    village = Column(String(120), nullable=True)
+    farm_size_acres = Column(Float, nullable=True)
+    preferred_language = Column(String(10), default="en", nullable=False)
+    location_consent = Column(Boolean, default=False, nullable=False)
+    farm_latitude = Column(Float, nullable=True)
+    farm_longitude = Column(Float, nullable=True)
+    notification_consent = Column(Boolean, default=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
     salt = Column(String(64), nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
+    role = Column(String(30), default="farmer", nullable=False)  # farmer, agronomist, admin
+    is_verified_expert = Column(Boolean, default=False, nullable=False)
     
     # Monetization & Freemium Quota
     subscription_tier = Column(String(50), default="free", nullable=False) # free, pro_monthly, kisan_season_pass
@@ -38,6 +47,15 @@ class User(Base):
             "phone_or_email": self.phone_or_email,
             "full_name": self.full_name,
             "district": self.district or "Pakistan",
+            "village": self.village,
+            "farm_size_acres": self.farm_size_acres,
+            "preferred_language": self.preferred_language or "en",
+            "location_consent": bool(self.location_consent),
+            "farm_latitude": self.farm_latitude if self.location_consent else None,
+            "farm_longitude": self.farm_longitude if self.location_consent else None,
+            "notification_consent": bool(self.notification_consent),
+            "role": self.role or "farmer",
+            "is_verified_expert": bool(self.is_verified_expert),
             "subscription_tier": self.subscription_tier or "free",
             "is_pro": is_pro_user,
             "scans_used": self.scans_used_this_month or 0,

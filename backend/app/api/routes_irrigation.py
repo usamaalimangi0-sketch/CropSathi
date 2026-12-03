@@ -1,8 +1,19 @@
 from fastapi import APIRouter
 from app.schemas.irrigation import IrrigationRequest, IrrigationResponse
-from app.services.weather_service import weather_service
+from app.services.weather_service import weather_service, PAKISTAN_AGRI_HUBS
 
 router = APIRouter(prefix="/irrigation", tags=["Smart Irrigation Advisor"])
+
+
+@router.get("/districts")
+def list_supported_districts():
+    """Return supported Pakistani agricultural districts (Sindh prioritized + national hubs)."""
+    return {
+        "total": len(PAKISTAN_AGRI_HUBS),
+        "districts": [
+            {"key": k, **v} for k, v in PAKISTAN_AGRI_HUBS.items()
+        ],
+    }
 
 @router.post("/advice", response_model=IrrigationResponse)
 async def get_smart_irrigation_advice(req: IrrigationRequest):

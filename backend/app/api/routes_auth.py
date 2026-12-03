@@ -15,10 +15,17 @@ from app.core.security import (
     get_current_user
 )
 from app.core.logging import logger
+from app.core.config import settings
+from app.core.rate_limit import enforce_rate_limit
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
-@router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=AuthResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(enforce_rate_limit("auth_register", settings.RATE_LIMIT_AUTH_MAX, settings.RATE_LIMIT_WINDOW_SECONDS))],
+)
 def register_user(payload: UserRegisterRequest, db: Session = Depends(get_db)):
     """Register a new farmer / user account with mobile number or email."""
     normalized_identifier = payload.phone_or_email.strip().lower()
@@ -64,7 +71,11 @@ def register_user(payload: UserRegisterRequest, db: Session = Depends(get_db)):
         )
     )
 
-@router.post("/login", response_model=AuthResponse)
+@router.post(
+    "/login",
+    response_model=AuthResponse,
+    dependencies=[Depends(enforce_rate_limit("auth_login", settings.RATE_LIMIT_AUTH_MAX, settings.RATE_LIMIT_WINDOW_SECONDS))],
+)
 def login_user(payload: UserLoginRequest, db: Session = Depends(get_db)):
     """Authenticate an existing user and return a JWT access token."""
     normalized_identifier = payload.phone_or_email.strip().lower()

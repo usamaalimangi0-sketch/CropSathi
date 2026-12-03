@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { CropDiagnosisResponse } from '../types';
+import { CropDiagnosisResponse, DiagnosisContextPayload } from '../types';
 import { DiagnosisResultCard } from '../components/DiagnosisResultCard';
 import {
   UploadCloud,
@@ -37,6 +37,7 @@ const COMMON_CROPS = [
 const LANGUAGES = [
   { id: 'en', label: 'English', desc: 'Standard Agronomic English' },
   { id: 'ur', label: 'اردو (Urdu)', desc: 'قومی زبان - آسان اردو' },
+  { id: 'sd', label: 'سنڌي (Sindhi)', desc: 'علائقائي زبان - آسان سنڌي' },
 ];
 
 const QUICK_SAMPLES = [
@@ -70,6 +71,14 @@ export const Diagnose: React.FC = () => {
   const [selectedCrop, setSelectedCrop] = useState<string>('Cotton');
   const [symptoms, setSymptoms] = useState<string>('');
   const [language, setLanguage] = useState<string>('en');
+  const [showContextFields, setShowContextFields] = useState(false);
+  const [district, setDistrict] = useState<string>('');
+  const [cropAge, setCropAge] = useState<string>('');
+  const [growthStage, setGrowthStage] = useState<string>('');
+  const [affectedPart, setAffectedPart] = useState<string>('');
+  const [symptomsDuration, setSymptomsDuration] = useState<string>('');
+  const [isSpreading, setIsSpreading] = useState<string>('');
+  const [recentWeatherIrrigation, setRecentWeatherIrrigation] = useState<string>('');
   
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState(0);
@@ -146,11 +155,21 @@ export const Diagnose: React.FC = () => {
     const timer3 = setTimeout(() => setLoadingStep(3), 6000);
 
     try {
+      const contextPayload: DiagnosisContextPayload = {
+        district: district.trim() || undefined,
+        crop_age: cropAge.trim() || undefined,
+        growth_stage: growthStage || undefined,
+        affected_part: affectedPart || undefined,
+        symptoms_duration: symptomsDuration.trim() || undefined,
+        is_spreading: isSpreading || undefined,
+        recent_weather_irrigation: recentWeatherIrrigation.trim() || undefined,
+      };
       const response = await api.diagnoseCrop(
         file,
         selectedCrop === 'Other' ? undefined : selectedCrop,
         symptoms.trim() || undefined,
-        language
+        language,
+        contextPayload
       );
       setResult(response);
     } catch (err: any) {
@@ -170,6 +189,10 @@ export const Diagnose: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setError('You are currently offline. Connect to the internet to run AI crop diagnosis.');
+      return;
+    }
     if (!file) {
       setError('Please select or capture a crop leaf photograph first.');
       return;
@@ -385,14 +408,15 @@ export const Diagnose: React.FC = () => {
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
               3. Response Language (زبان)
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {LANGUAGES.map((lang) => (
                 <button
                   key={lang.id}
                   type="button"
                   onClick={() => setLanguage(lang.id)}
+                  dir={lang.id === 'en' ? 'ltr' : 'rtl'}
                   className={`
-                    p-3 rounded-2xl border text-left transition
+                    min-h-[56px] p-3 rounded-2xl border text-left transition
                     ${language === lang.id
                       ? 'bg-agri-50 border-agri-500 text-agri-950 ring-1 ring-agri-500 font-semibold'
                       : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -420,9 +444,107 @@ export const Diagnose: React.FC = () => {
             />
           </div>
 
+          {/* Collapsible Field Context (Optional) */}
+          <div className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/60">
+            <button
+              type="button"
+              onClick={() => setShowContextFields((prev) => !prev)}
+              className="w-full px-4 py-3 flex items-center justify-between text-left text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-100/70 transition"
+            >
+              <span>5. Crop & Field Context <span className="text-slate-400 font-normal normal-case">(Optional — helps distinguish disease vs nutrient/weather stress)</span></span>
+              <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform ${showContextFields ? 'rotate-180' : ''}`} />
+            </button>
+            {showContextFields && (
+              <div className="p-4 pt-1 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 border-t border-slate-200 bg-white">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">District</label>
+                  <input
+                    type="text"
+                    value={district}
+                    onChange={(e) => setDistrict(e.target.value)}
+                    placeholder="e.g. Sukkur, Multan"
+                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Crop Age</label>
+                  <input
+                    type="text"
+                    value={cropAge}
+                    onChange={(e) => setCropAge(e.target.value)}
+                    placeholder="e.g. 45 days"
+                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Growth Stage</label>
+                  <select
+                    value={growthStage}
+                    onChange={(e) => setGrowthStage(e.target.value)}
+                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="">Skip / Unknown</option>
+                    <option value="Seedling">Seedling</option>
+                    <option value="Vegetative">Vegetative</option>
+                    <option value="Flowering">Flowering</option>
+                    <option value="Fruiting / Boll / Grain">Fruiting / Boll / Grain</option>
+                    <option value="Maturity">Maturity</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Affected Plant Part</label>
+                  <select
+                    value={affectedPart}
+                    onChange={(e) => setAffectedPart(e.target.value)}
+                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="">Skip / Unknown</option>
+                    <option value="Upper / New Leaves">Upper / New Leaves</option>
+                    <option value="Lower / Older Leaves">Lower / Older Leaves</option>
+                    <option value="Whole Plant">Whole Plant</option>
+                    <option value="Stem / Petiole">Stem / Petiole</option>
+                    <option value="Fruit / Boll / Panicle">Fruit / Boll / Panicle</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Symptoms Duration</label>
+                  <input
+                    type="text"
+                    value={symptomsDuration}
+                    onChange={(e) => setSymptomsDuration(e.target.value)}
+                    placeholder="e.g. 3-5 days"
+                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Is Condition Spreading?</label>
+                  <select
+                    value={isSpreading}
+                    onChange={(e) => setIsSpreading(e.target.value)}
+                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="">Skip / Unknown</option>
+                    <option value="yes">Yes, spreading</option>
+                    <option value="no">No, localized</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2 md:col-span-3">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Recent Irrigation or Weather</label>
+                  <input
+                    type="text"
+                    value={recentWeatherIrrigation}
+                    onChange={(e) => setRecentWeatherIrrigation(e.target.value)}
+                    placeholder="e.g. Heavy rain 2 days ago, or irrigated 4 days ago during heatwave"
+                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Error Banner */}
           {error && (
-            <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2.5">
+            <div role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold">Notice:</span> {error}

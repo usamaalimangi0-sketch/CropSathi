@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CropDiagnosisResponse } from '../types';
+import { api } from '../services/api';
 import { DosageCalculatorCard } from './DosageCalculatorCard';
+import { DIAGNOSIS_LABELS, getRtlFontClass, isRtlLanguage, SupportedLang } from '../utils/i18n';
 import {
   CheckCircle2,
   AlertCircle,
@@ -24,7 +26,33 @@ interface Props {
 
 export const DiagnosisResultCard: React.FC<Props> = ({ result, onReset }) => {
   const navigate = useNavigate();
-  const isRtl = result.language === 'ur';
+  const isRtl = isRtlLanguage(result.language);
+  const rtlFontClass = getRtlFontClass(result.language);
+  const langKey: SupportedLang = (result.language === 'ur' || result.language === 'sd') ? result.language : 'en';
+  const labels = DIAGNOSIS_LABELS[langKey];
+  const [feedbackStatus, setFeedbackStatus] = useState<string | null>(result.farmer_feedback || null);
+  const [feedbackNote, setFeedbackNote] = useState<string>(result.farmer_feedback_note || '');
+  const [showReportBox, setShowReportBox] = useState(false);
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+
+  const handleFeedback = async (feedback: 'accurate' | 'incorrect' | 'partially_accurate') => {
+    if (!result.id) return;
+    setSubmittingFeedback(true);
+    try {
+      const res = await api.submitScanFeedback(result.id, {
+        feedback,
+        note: feedbackNote.trim() || undefined,
+      });
+      setFeedbackStatus(res.farmer_feedback);
+      setFeedbackMessage(res.message);
+      setShowReportBox(false);
+    } catch {
+      setFeedbackMessage('Could not submit feedback right now. Please try again.');
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  };
 
   // Helper to remove any rogue markdown asterisks from AI responses
   const cleanText = (text?: string): string => {
@@ -99,12 +127,27 @@ export const DiagnosisResultCard: React.FC<Props> = ({ result, onReset }) => {
     <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden print:shadow-none print:border-none">
       
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-agri-800 via-agri-700 to-agri-900 text-white p-6 sm:p-8">
+      <div className={`text-white p-6 sm:p-8 ${
+        result.decision_outcome === 'Uncertain' || result.plant_status === 'unclear' || result.plant_status === 'unsupported'
+          ? 'bg-gradient-to-r from-slate-800 via-amber-900 to-slate-900'
+          : 'bg-gradient-to-r from-agri-800 via-agri-700 to-agri-900'
+      }`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-2 flex-wrap">
               {getStatusBadge()}
               {getUrgencyBadge()}
+              {result.decision_outcome && (
+                <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                  result.decision_outcome === 'Uncertain'
+                    ? 'bg-amber-400/20 text-amber-100 border-amber-300/40'
+                    : result.decision_outcome === 'Expert Reviewed'
+                    ? 'bg-sky-400/20 text-sky-100 border-sky-300/40'
+                    : 'bg-emerald-400/20 text-emerald-100 border-emerald-300/40'
+                }`}>
+                  {result.decision_outcome}
+                </span>
+              )}
               {result.crop && (
                 <span className="bg-white/15 backdrop-blur-xs text-white text-xs font-medium px-2.5 py-0.5 rounded-full border border-white/20">
                   {result.crop}
@@ -141,7 +184,7 @@ export const DiagnosisResultCard: React.FC<Props> = ({ result, onReset }) => {
         </div>
       </div>
 
-      <div className={`p-6 sm:p-8 space-y-8 ${isRtl ? 'font-urdu' : ''}`} dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className={`p-6 sm:p-8 space-y-8 ${rtlFontClass}`} dir={isRtl ? 'rtl' : 'ltr'} lang={langKey}>
         
         {/* Image preview & reasoning summary */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
@@ -153,7 +196,7 @@ export const DiagnosisResultCard: React.FC<Props> = ({ result, onReset }) => {
                 className="w-full h-56 object-cover object-center"
               />
               <div className="p-2 text-center text-[11px] text-slate-500 bg-white border-t border-slate-100">
-                {isRtl ? 'اپلوڈ کردہ پتے کی تصویر' : 'Uploaded Leaf Photograph'}
+                {labels.uploadedPhoto}
               </div>
             </div>
           )}
@@ -162,15 +205,72 @@ export const DiagnosisResultCard: React.FC<Props> = ({ result, onReset }) => {
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
                 <Stethoscope className="w-4 h-4 text-agri-600" />
-                {isRtl ? 'طبی شواہد اور زرعی تجزیہ' : 'Visible Evidence & Pathologist Reasoning'}
+                {labels.reasoning}
               </h3>
               <p className="text-sm text-slate-800 leading-relaxed font-normal">
                 {cleanText(result.diagnosis.reasoning_summary) || 'No diagnostic notes provided.'}
               </p>
-              {result.diagnosis.confidence !== null && result.diagnosis.confidence !== undefined && (
-                <div className="mt-3 text-xs text-slate-500 font-medium">
-                  {isRtl ? 'ماڈل کا اعتماد:' : 'Calibrated Model Confidence:'} {(result.diagnosis.confidence * 100).toFixed(1)}%
+              {result.confidence_level && (
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-600 font-medium">
+                  <span>
+                    {labels.confidenceLevel}:{' '}
+                    <strong className="capitalize">{result.confidence_level}</strong>
+                  </span>
+                  {result.expert_review_needed && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200 font-semibold">
+                      <AlertTriangle className="w-3 h-3" />
+                      {labels.expertReviewRecommended}
+                    </span>
+                  )}
                 </div>
+              )}
+            </div>
+
+            {result.additional_info_needed && result.additional_info_needed.length > 0 && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                <h4 className="text-xs font-bold text-amber-900 mb-1.5 flex items-center gap-1.5">
+                  <HelpCircle className="w-4 h-4 text-amber-600" />
+                  {isRtl ? 'مزید درکار معلومات / تصویر' : 'Additional Information or Better Photo Needed'}
+                </h4>
+                <ul className="space-y-1 text-xs text-amber-800">
+                  {result.additional_info_needed.map((item, idx) => (
+                    <li key={idx}>• {cleanText(item)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Knowledge Base Verification Distinction */}
+            <div className={`rounded-xl p-4 border text-xs ${
+              result.knowledge_verified
+                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+                : 'bg-slate-50 border-slate-200 text-slate-700'
+            }`}>
+              <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                <span className="font-bold flex items-center gap-1.5">
+                  <ShieldCheck className={`w-4 h-4 ${result.knowledge_verified ? 'text-emerald-600' : 'text-slate-500'}`} />
+                  {result.knowledge_verified
+                    ? 'Expert-Verified Agricultural Reference Matched'
+                    : 'AI-Generated Guidance (Not Yet Expert-Verified)'}
+                </span>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200">
+                  {result.knowledge_status || 'ai_generated_unverified'}
+                </span>
+              </div>
+              {result.verified_references && result.verified_references.length > 0 ? (
+                <div className="space-y-1 mt-1 text-[11px] text-emerald-900">
+                  {result.verified_references.map((ref) => (
+                    <div key={ref.id}>
+                      <strong>{ref.common_name}</strong>
+                      {ref.scientific_name ? ` (${ref.scientific_name})` : ''} — Source: {ref.reference_source || 'Verified'}
+                      {ref.expert_reviewer ? ` • Reviewer: ${ref.expert_reviewer}` : ''}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-500">
+                  This assessment is generated by AI vision reasoning and has not been matched to an approved local reference record. Verify with a qualified agricultural officer.
+                </p>
               )}
             </div>
 
@@ -182,10 +282,10 @@ export const DiagnosisResultCard: React.FC<Props> = ({ result, onReset }) => {
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-agri-900">
-                    {isRtl ? 'اس بیماری کے متعلق کوئی سوال ہے؟' : 'Have questions about this condition?'}
+                    {labels.askAssistantTitle}
                   </h4>
                   <p className="text-xs text-agri-700">
-                    {isRtl ? 'زرعی معاون سے ادویات اور کھاد کے متعلق رہنمائی حاصل کریں۔' : 'Discuss pest management and organic options with the AI assistant.'}
+                    {labels.askAssistantDesc}
                   </p>
                 </div>
               </div>
@@ -193,7 +293,7 @@ export const DiagnosisResultCard: React.FC<Props> = ({ result, onReset }) => {
                 onClick={handleAskAssistant}
                 className="inline-flex items-center gap-1.5 bg-agri-700 hover:bg-agri-800 text-white text-xs font-semibold px-4 py-2 rounded-lg transition whitespace-nowrap shadow-xs"
               >
-                {isRtl ? 'معاون سے پوچھیں' : 'Ask Assistant'} <ExternalLink className="w-3.5 h-3.5" />
+                {labels.askAssistantBtn} <ExternalLink className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
@@ -206,7 +306,7 @@ export const DiagnosisResultCard: React.FC<Props> = ({ result, onReset }) => {
           <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
             <h4 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
               <Activity className="w-4 h-4 text-amber-500" />
-              {isRtl ? 'مشاہدہ کردہ علامات' : 'Observable Symptoms'}
+              {labels.symptoms}
             </h4>
             {result.symptoms && result.symptoms.length > 0 ? (
               <ul className="space-y-2 text-xs sm:text-sm text-slate-700">
@@ -226,7 +326,7 @@ export const DiagnosisResultCard: React.FC<Props> = ({ result, onReset }) => {
           <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
             <h4 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-orange-500" />
-              {isRtl ? 'ممکنہ وجوہات' : 'Possible Contributing Causes'}
+              {labels.possibleCauses}
             </h4>
             {result.possible_causes && result.possible_causes.length > 0 ? (
               <ul className="space-y-2 text-xs sm:text-sm text-slate-700">
@@ -240,13 +340,25 @@ export const DiagnosisResultCard: React.FC<Props> = ({ result, onReset }) => {
             ) : (
               <p className="text-xs text-slate-500 italic">No pathogens or environmental causes identified.</p>
             )}
+            {result.alternative_causes && result.alternative_causes.length > 0 && (
+              <div className="mt-4 pt-3 border-t border-slate-100">
+                <h5 className="text-xs font-bold text-slate-700 mb-1.5">
+                  {isRtl ? 'متبادل ممکنہ وجوہات' : 'Alternative Causes to Rule Out'}
+                </h5>
+                <ul className="space-y-1 text-xs text-slate-600">
+                  {result.alternative_causes.map((alt, idx) => (
+                    <li key={idx}>• {cleanText(alt)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
           {/* Recommended Practical Actions */}
           <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
             <h4 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
               <ListChecks className="w-4 h-4 text-emerald-600" />
-              {isRtl ? 'تجویز کردہ عملی اقدامات' : 'Recommended Next Steps'}
+              {labels.recommendedActions}
             </h4>
             {result.recommended_actions && result.recommended_actions.length > 0 ? (
               <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700">
@@ -268,7 +380,7 @@ export const DiagnosisResultCard: React.FC<Props> = ({ result, onReset }) => {
           <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
             <h4 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-blue-600" />
-              {isRtl ? 'حفاظتی اور پیشگی تدابیر' : 'Preventive & Cultural Practices'}
+              {labels.prevention}
             </h4>
             {result.prevention && result.prevention.length > 0 ? (
               <ul className="space-y-2 text-xs sm:text-sm text-slate-700">
@@ -293,6 +405,69 @@ export const DiagnosisResultCard: React.FC<Props> = ({ result, onReset }) => {
               crop={result.crop}
               diseaseName={result.diagnosis?.name || 'Crop Health'}
             />
+          </div>
+        )}
+
+        {/* Farmer Feedback / Report Incorrect Diagnosis */}
+        {result.id && (
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3 print:hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="text-xs text-slate-700 font-semibold">
+                {feedbackStatus
+                  ? `Feedback recorded: ${feedbackStatus.replace('_', ' ')}`
+                  : 'Was this diagnosis helpful and accurate?'}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={submittingFeedback}
+                  onClick={() => handleFeedback('accurate')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                    feedbackStatus === 'accurate'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50'
+                  }`}
+                >
+                  Accurate
+                </button>
+                <button
+                  type="button"
+                  disabled={submittingFeedback}
+                  onClick={() => setShowReportBox((prev) => !prev)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                    feedbackStatus === 'incorrect'
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50'
+                  }`}
+                >
+                  Report Incorrect Diagnosis
+                </button>
+              </div>
+            </div>
+
+            {showReportBox && (
+              <div className="space-y-2 pt-2 border-t border-slate-200">
+                <textarea
+                  rows={2}
+                  value={feedbackNote}
+                  onChange={(e) => setFeedbackNote(e.target.value)}
+                  placeholder="Tell us what looks wrong or what the local agronomist identified..."
+                  className="w-full text-xs p-2.5 rounded-lg border border-slate-300 bg-white"
+                />
+                <button
+                  type="button"
+                  disabled={submittingFeedback}
+                  onClick={() => handleFeedback('incorrect')}
+                  className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition"
+                >
+                  {submittingFeedback ? 'Submitting...' : 'Submit Report for Expert Review'}
+                </button>
+              </div>
+            )}
+
+            {feedbackMessage && (
+              <p className="text-xs text-emerald-700 font-medium">{feedbackMessage}</p>
+            )}
           </div>
         )}
 

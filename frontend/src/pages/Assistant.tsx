@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { ChatMessage } from '../types';
+import { getRtlFontClass, isRtlLanguage } from '../utils/i18n';
 import {
   Send,
   MessageSquare,
@@ -168,12 +169,14 @@ export const Assistant: React.FC = () => {
             <Languages className="w-3.5 h-3.5 text-agri-600" /> Language:
           </span>
           <select
+            aria-label="Assistant Response Language"
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
             className="text-xs font-medium bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-agri-500"
           >
             <option value="en">English</option>
             <option value="ur">اردو (Urdu)</option>
+            <option value="sd">سنڌي (Sindhi)</option>
           </select>
         </div>
       </div>
@@ -194,7 +197,10 @@ export const Assistant: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col h-[520px] overflow-hidden">
         
         {/* Message Log */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+        <div
+          className={`flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 ${getRtlFontClass(language)}`}
+          dir={isRtlLanguage(language) ? 'rtl' : 'ltr'}
+        >
           {messages.map((msg, index) => {
             const isUser = msg.role === 'user';
                         return (

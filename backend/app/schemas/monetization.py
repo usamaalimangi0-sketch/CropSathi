@@ -28,23 +28,35 @@ class SubscribePaymentResponse(BaseModel):
 
 # --- Pillar B: Dosage Calculator & B2B Leads ---
 class DosageCalculatorRequest(BaseModel):
-    crop: str = Field(..., description="Crop name (e.g. Wheat, Cotton, Rice)")
-    disease_or_problem: str = Field(..., description="Detected disease or pest")
-    land_size: float = Field(..., ge=0.1, le=1000.0, description="Size of farmland")
+    crop: str = Field(..., min_length=2, description="Crop name (e.g. Wheat, Cotton, Rice)")
+    disease_or_problem: str = Field(..., min_length=2, description="Detected disease or pest")
+    land_size: float = Field(..., gt=0.0, le=1000.0, description="Size of farmland")
     land_unit: str = Field("acres", description="acres or kanals")
 
 class DosageCalculatorResponse(BaseModel):
+    available: bool = True
+    safety_status: str = "verified"
+    message: str = ""
     crop: str
     problem: str
     land_size_acres: float
-    chemical_active: str
-    product_trade_name: str
-    recommended_partner: str
-    required_quantity_liters: float
-    water_volume_liters: float
-    sprayer_tanks_20l: int
-    estimated_spray_cost_pkr: float
-    instructions: List[str]
+    chemical_active: str = ""
+    formulation: Optional[str] = None
+    product_trade_name: str = ""
+    recommended_partner: str = ""
+    registration_number: Optional[str] = None
+    registration_verified: bool = False
+    required_quantity_liters: float = 0.0
+    water_volume_liters: float = 0.0
+    sprayer_tanks_20l: int = 0
+    estimated_spray_cost_pkr: float = 0.0
+    application_method: Optional[str] = None
+    ppe_requirements: List[str] = Field(default_factory=list)
+    pre_harvest_interval_days: Optional[int] = None
+    re_entry_interval_hours: Optional[int] = None
+    reference_source: Optional[str] = None
+    verification_date: Optional[str] = None
+    instructions: List[str] = Field(default_factory=list)
 
 class LeadConnectRequest(BaseModel):
     dealer_id: str

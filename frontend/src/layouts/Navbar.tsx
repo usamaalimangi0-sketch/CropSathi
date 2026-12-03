@@ -17,7 +17,8 @@ import {
   LogOut,
   LogIn,
   Crown,
-  MessageCircle
+  MessageCircle,
+  ShieldCheck
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
@@ -87,6 +88,48 @@ export const Navbar: React.FC = () => {
             >
               <LayoutGrid className="w-4 h-4 text-agri-700" />
               <span>Crop Studio</span>
+            </NavLink>
+
+            <NavLink
+              to="/dashboard"
+              className={({ isActive }) => `
+                flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition
+                ${isActive
+                  ? 'bg-agri-50 text-agri-900 font-bold'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }
+              `}
+            >
+              <Sparkles className="w-4 h-4 text-amber-600" />
+              <span>Dashboard</span>
+            </NavLink>
+
+            <NavLink
+              to="/ecosystem"
+              className={({ isActive }) => `
+                flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition
+                ${isActive
+                  ? 'bg-agri-50 text-agri-900 font-bold'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }
+              `}
+            >
+              <User className="w-4 h-4 text-agri-700" />
+              <span>My Farm</span>
+            </NavLink>
+
+            <NavLink
+              to="/expert"
+              className={({ isActive }) => `
+                flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition
+                ${isActive
+                  ? 'bg-agri-50 text-agri-900 font-bold'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }
+              `}
+            >
+              <ShieldCheck className="w-4 h-4 text-emerald-700" />
+              <span>Expert Panel</span>
             </NavLink>
 
             <NavLink
@@ -284,6 +327,24 @@ export const Navbar: React.FC = () => {
           </Link>
 
           <Link
+            to="/dashboard"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Sparkles className="w-4 h-4 text-amber-600" />
+            <span>Farmer Dashboard</span>
+          </Link>
+
+          <Link
+            to="/expert"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <ShieldCheck className="w-4 h-4 text-emerald-700" />
+            <span>Expert Verification Panel</span>
+          </Link>
+
+          <Link
             to="/about"
             onClick={() => setMobileMenuOpen(false)}
             className="flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -304,6 +365,59 @@ export const Navbar: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Mobile Bottom Navigation Bar (Thumb-friendly large touch targets) */}
+      <nav
+        aria-label="Mobile Bottom Navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg"
+      >
+        <div className="grid grid-cols-5 gap-1 px-1 py-1.5">
+          <Link
+            to="/dashboard"
+            className={`min-h-[48px] flex flex-col items-center justify-center rounded-xl text-[10px] font-semibold transition ${
+              location.pathname === '/dashboard' ? 'text-agri-800 bg-agri-50 font-bold' : 'text-slate-600'
+            }`}
+          >
+            <LayoutGrid className="w-5 h-5 mb-0.5" />
+            <span>Home</span>
+          </Link>
+          <Link
+            to="/app?tab=diagnose"
+            className={`min-h-[48px] flex flex-col items-center justify-center rounded-xl text-[10px] font-semibold transition ${
+              location.search.includes('diagnose') ? 'text-agri-800 bg-agri-50 font-bold' : 'text-slate-600'
+            }`}
+          >
+            <Camera className="w-5 h-5 mb-0.5" />
+            <span>Diagnose</span>
+          </Link>
+          <Link
+            to="/app?tab=irrigation"
+            className={`min-h-[48px] flex flex-col items-center justify-center rounded-xl text-[10px] font-semibold transition ${
+              location.search.includes('irrigation') ? 'text-agri-800 bg-agri-50 font-bold' : 'text-slate-600'
+            }`}
+          >
+            <CloudRain className="w-5 h-5 mb-0.5" />
+            <span>Weather</span>
+          </Link>
+          <Link
+            to="/app?tab=assistant"
+            className={`min-h-[48px] flex flex-col items-center justify-center rounded-xl text-[10px] font-semibold transition ${
+              location.search.includes('assistant') ? 'text-agri-800 bg-agri-50 font-bold' : 'text-slate-600'
+            }`}
+          >
+            <MessageSquare className="w-5 h-5 mb-0.5" />
+            <span>Advisor</span>
+          </Link>
+          <Link
+            to="/app?tab=history"
+            className={`min-h-[48px] flex flex-col items-center justify-center rounded-xl text-[10px] font-semibold transition ${
+              location.search.includes('history') ? 'text-agri-800 bg-agri-50 font-bold' : 'text-slate-600'
+            }`}
+          >
+            <History className="w-5 h-5 mb-0.5" />
+            <span>History</span>
+          </Link>
+        </div>
+      </nav>
     </header>
   );
 };

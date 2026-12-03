@@ -6,10 +6,12 @@ from fastapi import HTTPException, status
 from google import genai
 from google.genai import types
 from google.genai.errors import APIError
+from pydantic import ValidationError
 
 from app.core.config import settings
+from app.core.diagnosis_config import resolve_decision_outcome
 from app.core.logging import logger
-from app.schemas.diagnosis import CropDiagnosisResponse, DiagnosisInfo
+from app.schemas.diagnosis import CropDiagnosisResponse, DiagnosisContext, DiagnosisInfo
 from app.schemas.chat import ChatMessage, ChatResponse
 
 HINDI_TO_URDU_MAP = {
@@ -96,67 +98,157 @@ class GeminiService:
             text = "\n".join(lines).strip()
         return text
 
+    def _build_uncertain_fallback(
+        self,
+        crop_type: Optional[str],
+        language: str,
+        reason: str,
+        image_quality: str = "unclear",
+        plant_status: str = "unclear",
+        additional_info: Optional[List[str]] = None,
+    ) -> CropDiagnosisResponse:
+        """Return a safe, structured Uncertain response when AI output is invalid or image is unsuitable."""
+        return CropDiagnosisResponse(
+            crop=crop_type or "Unknown Crop",
+            image_quality=image_quality,
+            plant_status=plant_status,
+            diagnosis=DiagnosisInfo(
+                name="Uncertain — Verification Needed",
+                confidence=None,
+                reasoning_summary=reason,
+            ),
+            symptoms=[],
+            possible_causes=[],
+            alternative_causes=[],
+            recommended_actions=[
+                "Retake a well-lit, sharp close-up photograph of a single affected leaf.",
+                "Include both healthy and affected leaf margins in natural daylight.",
+                "Consult a local agricultural extension officer if symptoms are spreading rapidly.",
+            ],
+            prevention=[
+                "Monitor neighboring plants daily for progression of spots, curling, or pests."
+            ],
+            urgency="moderate",
+            confidence_level="uncertain",
+            decision_outcome="Uncertain",
+            expert_review_needed=True,
+            expert_review_status="pending_review",
+            additional_info_needed=additional_info
+            or [
+                "A sharper, closer photograph of the affected leaf in natural daylight",
+                "Crop growth stage and whether symptoms are spreading across the field",
+            ],
+            language=language,
+        )
+
     def analyze_crop_image(
         self,
         image_bytes: bytes,
         mime_type: str,
         crop_type: Optional[str] = None,
         symptoms_note: Optional[str] = None,
-        language: str = "en"
+        language: str = "en",
+        context: Optional[DiagnosisContext] = None,
     ) -> CropDiagnosisResponse:
         """
-        Sends actual image and context to Google Gemini vision model and parses structured JSON diagnosis.
+        Sends actual image and agronomic context to Google Gemini vision model and
+        returns a validated, uncertainty-aware CropDiagnosisResponse.
         """
         client = self.get_client()
 
-        # Language instructions
         lang_prompt = {
             "en": "Respond strictly in clear agronomic English.",
             "ur": (
                 "CRITICAL LANGUAGE RULE FOR URDU: Output MUST be 100% pure authentic Pakistani Urdu in standard Urdu/Nastaliq Arabic script (اردو). "
                 "STRICTLY FORBIDDEN: Do NOT include ANY Hindi words or Devanagari script characters (e.g. NEVER write 'स्थानीय', 'उपाय', 'कृषि'). "
                 "Always use standard Urdu terms: 'مقامی' for local, 'احتیاطی تدابیر' for measures, 'زرعی ماہر' for agronomist."
-            )
+            ),
+            "sd": "Respond in clear, natural Sindhi (سنڌي) using standard Perso-Arabic Sindhi script.",
         }.get(language, "Respond in English.")
+
+        context_lines = [
+            f"- Stated crop: {crop_type or 'Not specified'}",
+            f"- Observed symptoms note: {symptoms_note or 'None provided'}",
+        ]
+        if context:
+            if context.district:
+                context_lines.append(f"- District: {context.district}")
+            if context.crop_age:
+                context_lines.append(f"- Crop age: {context.crop_age}")
+            if context.growth_stage:
+                context_lines.append(f"- Growth stage: {context.growth_stage}")
+            if context.affected_part:
+                context_lines.append(f"- Affected plant part: {context.affected_part}")
+            if context.symptoms_duration:
+                context_lines.append(f"- Symptoms duration: {context.symptoms_duration}")
+            if context.is_spreading:
+                context_lines.append(f"- Spreading across field: {context.is_spreading}")
+            if context.recent_weather_irrigation:
+                context_lines.append(f"- Recent weather / irrigation: {context.recent_weather_irrigation}")
+        context_block = "\n".join(context_lines)
 
         system_instruction = f"""
 You are CropSathi AI, an expert agricultural pathologist and agronomist specializing in Pakistani crop health (including Wheat, Rice, Cotton, Sugarcane, Maize, Tomato, Chilli, Mango, Citrus, Onion, Potato, etc.).
 
-Analyze the provided crop-leaf photograph carefully.
+FIRST, EVALUATE IMAGE SUITABILITY:
+Check whether the photo is suitable for diagnosis. Reject/flag unsuitable images rather than guessing:
+- "blurry": out of focus or motion-blurred.
+- "low": too dark, underexposed, or washed out.
+- "too_distant": whole field or distant plant where leaf detail cannot be inspected.
+- "insufficient_detail": too low resolution, heavy shadow, or occluded leaf.
+- "no_plant" / "unsupported": irrelevant object, person, indoor scene, soil only, or no visible plant material.
+- "unclear": multiple overlapping plants/leaves causing ambiguity about which plant/symptom to diagnose.
+If unsuitable, set "plant_status" to "unclear" (or "unsupported" for non-plant), "confidence_level" to "uncertain", "expert_review_needed" to true, and list exact retake instructions in "additional_info_needed".
 
-CRITICAL DIAGNOSTIC RULES:
-1. Examine the ACTUAL uploaded image features (color, chlorosis, necrosis, lesions, fungal sporulation, insect damage, curling, mosaic patterns, or healthy green leaf tissue).
-2. Distinguish:
-   - "healthy": leaf displays normal healthy vigor with no pathogen symptoms.
-   - "possibly_diseased": identifiable symptoms of fungal, bacterial, viral, or pest damage.
-   - "unclear": image is too blurry, dark, low-resolution, or out-of-focus to determine with confidence.
-   - "unsupported": the image does not show a plant, crop, or leaf.
-3. User provided crop preference: '{crop_type or 'Not specified'}'. Verify if the visual evidence matches this crop. If user selected 'Cotton' but image is a tomato or non-plant, reflect this objectively.
-4. User observed symptoms: '{symptoms_note or 'None provided'}'.
-5. Do NOT invent confidence percentages. Set "confidence": null unless a rigorous calibrated score is justified.
-6. Do NOT prescribe dangerous, unverified pesticide quantities or chemical mixtures. Emphasize Integrated Pest Management (IPM), proper scouting, cultural practices, and consultation with registered local agricultural extension workers.
-7. {lang_prompt}
+SECOND, 10-POINT AGRONOMIC REASONING (for suitable plant images):
+Analyze systematically:
+1. Crop identity (verify against user-stated crop).
+2. Visible symptoms (pattern, distribution, severity).
+3. Leaf discoloration (interveinal chlorosis, general yellowing, purpling, scorching).
+4. Spots and lesions (shape, concentric rings, water-soaked margins, fungal pustules/powder).
+5. Insect damage (chewing holes, leaf mining, stippling, honeydew, whiteflies, aphids, mites).
+6. Leaf deformation (upward/downward curling, cupping, vein thickening, mosaic crinkling).
+7. Growth-stage context (seedling vs vegetative vs flowering vs maturity).
+8. Possible nutrient deficiencies (Nitrogen, Phosphorus, Potassium, Zinc, Iron, Magnesium).
+9. Environmental / abiotic stress (heatwave, drought, waterlogging, salinity, pesticide/fertilizer burn).
+10. Potential diseases and pests (fungal, bacterial, viral, or arthropod).
 
-You must return a single valid JSON object matching this EXACT schema:
+CRITICAL RULES:
+- Do NOT assume every damaged leaf has an infectious disease; consider nutrient deficiencies, insect feeding, and abiotic stress equally.
+- Do NOT invent numeric confidence percentages. Always set "confidence": null (the model is not calibrated).
+- Use qualitative "confidence_level": "high" | "moderate" | "low" | "uncertain".
+- Provide "alternative_causes" listing differential diagnoses that look similar and should be ruled out.
+- Do NOT prescribe dangerous or unverified chemical mixtures. Emphasize Integrated Pest Management (IPM), field scouting, and consulting local agricultural extension workers.
+- {lang_prompt}
+
+FARMER-PROVIDED CONTEXT:
+{context_block}
+
+Return a single valid JSON object matching this EXACT schema:
 {{
   "crop": "<detected or stated crop name>",
-  "image_quality": "<good | low | blurry | unclear>",
-  "plant_status": "<healthy | possibly_diseased | unclear | unsupported>",
+  "image_quality": "<good | blurry | low | too_distant | insufficient_detail | no_plant | unclear>",
+  "plant_status": "<healthy | possibly_diseased | abiotic_stress | nutrient_deficiency | pest_damage | unclear | unsupported>",
   "diagnosis": {{
-    "name": "<Disease name or 'Healthy' or 'Uncertain / Non-plant'>",
+    "name": "<Suspected condition name, 'Healthy', or 'Uncertain — Retake Needed'>",
     "confidence": null,
-    "reasoning_summary": "<Objective visible evidence explaining the assessment>"
+    "reasoning_summary": "<Objective visible evidence covering discoloration, lesions, pests, deformation, and context>"
   }},
-  "symptoms": ["<list of observed symptoms>"],
-  "possible_causes": ["<list of contributing biological/environmental causes>"],
-  "recommended_actions": ["<prioritized, safe, practical next steps for the farmer>"],
-  "prevention": ["<preventive measures and best agricultural practices>"],
+  "symptoms": ["<list of observed visual symptoms>"],
+  "possible_causes": ["<primary biological, nutrient, pest, or environmental causes>"],
+  "alternative_causes": ["<differential/alternative possibilities that look similar>"],
+  "recommended_actions": ["<prioritized, safe, practical next steps>"],
+  "prevention": ["<preventive cultural and IPM practices>"],
   "urgency": "<low | moderate | high | critical>",
+  "confidence_level": "<high | moderate | low | uncertain>",
+  "expert_review_needed": false,
+  "additional_info_needed": ["<specific photo angles or field details needed if uncertain; empty list if clear>"],
   "language": "{language}",
-  "disclaimer": "AI-generated diagnostic guidance for educational and decision support. Please verify critical crop conditions with a certified local agronomist before applying chemical treatments."
+  "disclaimer": "AI-generated diagnostic guidance for educational and decision support (uncalibrated model). Please verify critical or uncertain crop conditions with a certified local agronomist before applying chemical treatments."
 }}
 """
 
+        raw_text = ""
         try:
             import io
             from PIL import Image
@@ -164,7 +256,7 @@ You must return a single valid JSON object matching this EXACT schema:
 
             prompt_contents = [
                 pil_img,
-                f"Please inspect this leaf photo and provide your agricultural assessment following the system guidelines in {language} language."
+                f"Inspect this crop photograph and provide your structured agronomic assessment in {language} language."
             ]
 
             response = client.models.generate_content(
@@ -178,21 +270,26 @@ You must return a single valid JSON object matching this EXACT schema:
             )
 
             if not response.text:
-                raise HTTPException(
-                    status_code=status.HTTP_502_BAD_GATEWAY,
-                    detail="AI_RESPONSE_INVALID: Model returned empty response."
+                logger.warning("Gemini returned an empty response; returning safe Uncertain fallback.")
+                return self._build_uncertain_fallback(
+                    crop_type=crop_type,
+                    language=language,
+                    reason="The AI vision service returned an empty response. Please try again or consult a local agronomist.",
                 )
 
-            clean_json = self._clean_json_text(response.text)
+            raw_text = response.text
+            clean_json = self._clean_json_text(raw_text)
             parsed_data = json.loads(clean_json)
+            if not isinstance(parsed_data, dict):
+                raise ValueError("AI output JSON is not an object.")
 
-            # Sanitize output data to eliminate any stray Hindi/Devanagari characters
             parsed_data = sanitize_data(parsed_data)
 
-            # Defensive normalization: ensure diagnosis sub-dict has required fields even if LLM keyed it differently
+            # Defensive normalization
             if isinstance(parsed_data.get("diagnosis"), dict):
                 diag = parsed_data["diagnosis"]
-                if "reasoning_summary" not in diag or not diag["reasoning_summary"]:
+                diag["confidence"] = None  # Never trust uncalibrated LLM numbers
+                if not diag.get("reasoning_summary"):
                     diag["reasoning_summary"] = (
                         diag.get("reasoning")
                         or diag.get("summary")
@@ -201,18 +298,34 @@ You must return a single valid JSON object matching this EXACT schema:
                         or diag.get("description")
                         or "Visual symptoms inspected."
                     )
-            elif not parsed_data.get("diagnosis"):
-                parsed_data["diagnosis"] = {"name": "Healthy", "confidence": None, "reasoning_summary": "No pathogen detected."}
+            else:
+                parsed_data["diagnosis"] = {
+                    "name": "Uncertain — Verification Needed",
+                    "confidence": None,
+                    "reasoning_summary": "Structured diagnosis block was missing from AI output.",
+                }
 
-            # Validate against Pydantic schema
+            # Enforce deterministic decision outcome from thresholds
+            outcome, needs_review, review_status = resolve_decision_outcome(
+                plant_status=parsed_data.get("plant_status", "unclear"),
+                image_quality=parsed_data.get("image_quality", "unclear"),
+                confidence_level=parsed_data.get("confidence_level", "uncertain"),
+                confidence_score=parsed_data["diagnosis"].get("confidence"),
+                expert_review_needed=bool(parsed_data.get("expert_review_needed", False)),
+            )
+            parsed_data["decision_outcome"] = outcome
+            parsed_data["expert_review_needed"] = needs_review
+            parsed_data["expert_review_status"] = review_status
+
             diagnosis_obj = CropDiagnosisResponse(**parsed_data)
             return diagnosis_obj
 
-        except json.JSONDecodeError as jde:
-            logger.error(f"Failed to parse Gemini JSON output: {jde}. Raw text: {response.text}")
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="AI_RESPONSE_INVALID: Could not parse structured JSON response from vision model."
+        except (json.JSONDecodeError, ValidationError, ValueError) as parse_err:
+            logger.error(f"Invalid AI response handled safely: {parse_err}. Raw: {raw_text[:400]}")
+            return self._build_uncertain_fallback(
+                crop_type=crop_type,
+                language=language,
+                reason="The AI returned an invalid or incomplete response structure. No diagnosis was guessed.",
             )
         except APIError as ae:
             logger.error(f"Gemini API Error: {ae}")
@@ -257,7 +370,8 @@ You must return a single valid JSON object matching this EXACT schema:
             "ur": (
                 "CRITICAL: Respond STRICTLY in pure Pakistani Urdu in standard Urdu/Nastaliq script (اردو). "
                 "DO NOT use ANY Hindi words or Devanagari script (like 'स्थानीय', 'उपाय'). Always use standard Urdu ('مقامی', 'تدابیر')."
-            )
+            ),
+            "sd": "Respond in clear, natural Sindhi (سنڌي) using standard Perso-Arabic Sindhi script.",
         }.get(language, "Respond in clear English.")
 
         system_instruction = f"""

@@ -120,8 +120,13 @@ export const DosageCalculatorCard: React.FC<Props> = ({ crop, diseaseName, userD
         </div>
       </div>
 
-      {/* Calculated Metric Cards */}
-      {dosage && (
+      {/* Unavailable Safety Notice OR Calculated Metric Cards */}
+      {dosage && dosage.available === false ? (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs sm:text-sm space-y-1">
+          <div className="font-bold">Verified Pesticide Dosage Unavailable</div>
+          <p>{dosage.message || 'Reliable treatment information is not available. Please consult a qualified agricultural expert.'}</p>
+        </div>
+      ) : dosage && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100">
             <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">Chemical Required</span>
@@ -149,22 +154,46 @@ export const DosageCalculatorCard: React.FC<Props> = ({ crop, diseaseName, userD
         </div>
       )}
 
-      {/* Recommended Formulation Box */}
-      {dosage && (
-        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-          <div>
-            <span className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Verified Formulation:</span>
-            <div className="text-sm font-bold text-slate-900">{dosage.product_trade_name}</div>
-            <div className="text-[11px] text-slate-500">Authorized by {dosage.recommended_partner}</div>
-          </div>
-          <div className="space-y-1">
-            {dosage.instructions.map((inst, idx) => (
-              <div key={idx} className="flex items-center gap-1.5 text-slate-700 text-[11px]">
-                <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-                <span>{inst}</span>
+      {/* Recommended Formulation & Pesticide Safety Box */}
+      {dosage && dosage.available !== false && (
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Verified Formulation:</span>
+              <div className="text-sm font-bold text-slate-900">
+                {dosage.product_trade_name} {dosage.formulation ? `(${dosage.formulation})` : ''}
               </div>
-            ))}
+              <div className="text-[11px] text-slate-500">
+                {dosage.registration_number ? `Reg: ${dosage.registration_number} • ` : ''}
+                {dosage.reference_source || dosage.recommended_partner}
+              </div>
+            </div>
+            <div className="space-y-1">
+              {dosage.instructions.map((inst, idx) => (
+                <div key={idx} className="flex items-center gap-1.5 text-slate-700 text-[11px]">
+                  <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                  <span>{inst}</span>
+                </div>
+              ))}
+            </div>
           </div>
+
+          {(dosage.application_method || dosage.pre_harvest_interval_days || dosage.re_entry_interval_hours || (dosage.ppe_requirements && dosage.ppe_requirements.length > 0)) && (
+            <div className="pt-2 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-700">
+              {dosage.application_method && (
+                <div><strong>Method:</strong> {dosage.application_method}</div>
+              )}
+              {(dosage.pre_harvest_interval_days !== null && dosage.pre_harvest_interval_days !== undefined) && (
+                <div>
+                  <strong>Pre-Harvest Interval:</strong> {dosage.pre_harvest_interval_days} days
+                  {dosage.re_entry_interval_hours ? ` • Re-entry: ${dosage.re_entry_interval_hours}h` : ''}
+                </div>
+              )}
+              {dosage.ppe_requirements && dosage.ppe_requirements.length > 0 && (
+                <div><strong>PPE:</strong> {dosage.ppe_requirements.join(', ')}</div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

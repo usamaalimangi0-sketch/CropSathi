@@ -1,4 +1,5 @@
 import os
+import secrets
 import hashlib
 import jwt
 from datetime import datetime, timedelta, timezone
@@ -9,9 +10,17 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
 from app.core.config import settings
+from app.core.logging import logger
 
-# Secret key for JWT signing - fallback to secure default or env variable
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "cropsathi-super-secure-production-jwt-key-2026")
+# Secret key for JWT signing: require JWT_SECRET_KEY in environment; generate ephemeral dev secret if unset
+_env_jwt_secret = os.getenv("JWT_SECRET_KEY", "").strip()
+if not _env_jwt_secret:
+    if settings.ENVIRONMENT == "production":
+        raise RuntimeError("JWT_SECRET_KEY environment variable must be set in production.")
+    _env_jwt_secret = secrets.token_hex(32)
+    logger.warning("JWT_SECRET_KEY not set in environment; using ephemeral development key.")
+
+JWT_SECRET_KEY = _env_jwt_secret
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = 30
 
@@ -94,3 +103,15 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+
+
+def require_expert_user(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Allow only authorized agricultural experts (agronomist or admin)."""
+    if (current_user.role or "farmer").lower() not in ("agronomist", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Expert authorization required. Only verified agronomists or administrators may approve agricultural records.",
+        )
+    return current_user

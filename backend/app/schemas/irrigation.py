@@ -18,5 +18,10 @@ class IrrigationResponse(BaseModel):
     urgency: str = Field(description="low, normal, high, hold")
     soil_moisture_estimate: str
     weather_summary: Optional[Dict[str, Any]] = None
+    forecast_3day: List[Dict[str, Any]] = Field(default_factory=list)
+    crop_weather_alerts: List[str] = Field(default_factory=list)
+    forecast_disclaimer: str = Field(
+        default="Weather forecasts are probabilistic model estimates and are not guaranteed. Confirm local field conditions before irrigating or spraying."
+    )
     guidelines: List[str] = Field(default_factory=list)
     data_source: str = Field(default="Open-Meteo Agricultural & Agro-meteorology API")
